@@ -1148,11 +1148,9 @@ function openCustomerSMS(reservationId) {
     const name = reservation.customerName || reservation.name || '';
     const message = `${name}님, 한판면접 컨설팅 예약이 확정되었습니다.\n` +
         `* 일정 :\n${scheduleLines}\n` +
-        `예약 변경 및 취소는 채널톡으로 연락주세요 :-)\n` +
-        `이메일로 사전제출 자료가 발송되었습니다.\n` +
+        `제출하신 이메일로 사전 제출 자료가 발송되었습니다.\n` +
         `컨설팅 2일전까지 제출해주세요.\n` +
-        `확인 후 회신부탁드립니다.\n` +
-        `감사합니다.`;
+        `확인 후 문자 회신 부탁드립니다. 감사합니다 :-)`;
 
     openSMSApp(phone, message);
 }
