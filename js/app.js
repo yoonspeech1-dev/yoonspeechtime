@@ -1076,6 +1076,7 @@ function renderReservations(filter = 'all', searchTerm = '') {
                         <button class="confirm-btn" onclick="event.stopPropagation(); confirmReservation('${reservation.id}')">예약 확정</button>
                     ` : ''}
                     <button class="calendar-btn" onclick="event.stopPropagation(); registerToGoogleCalendar('${reservation.id}')">일정등록</button>
+                    <button class="sms-btn" onclick="event.stopPropagation(); openCustomerSMS('${reservation.id}')">문자발송</button>
                     <button class="email-btn${reservation.emailSent ? ' email-sent' : ''}" data-reservation-id="${reservation.id}" onclick="event.stopPropagation(); sendConfirmationEmail('${reservation.id}')" ${reservation.emailSent ? 'disabled' : ''}>${reservation.emailSent ? '발송 완료' : '메일발송'}</button>
                 </div>
             </div>
@@ -1123,33 +1124,38 @@ async function confirmReservation(reservationId) {
 
         const name = reservation.customerName || reservation.name || '';
         showToast(`${name}님의 예약이 확정되었습니다`);
-
-        // 문자 발송 (부가 기능 - 실패해도 예약 확정은 유지)
-        sendConfirmationSMS(reservation);
     }
 }
 
-async function sendConfirmationSMS(reservation) {
-    try {
-        const res = await fetch('/api/send-sms', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reservation }),
-        });
-        const data = await res.json();
-        if (res.ok) {
-            if (data.errors && data.errors.length > 0) {
-                showToast('일부 문자 발송에 실패했습니다');
-            } else {
-                showToast('문자가 발송되었습니다 (고객/관리자/직원)');
-            }
-        } else {
-            showToast('예약은 확정되었으나 문자 발송에 실패했습니다');
-        }
-    } catch (e) {
-        console.error('SMS 발송 요청 실패:', e);
-        showToast('예약은 확정되었으나 문자 발송에 실패했습니다');
+// 고객 확정 안내 문자 - 기기의 문자 앱을 번호/내용이 채워진 상태로 연다
+function openCustomerSMS(reservationId) {
+    const reservation = state.reservations.find(r => r.id === reservationId);
+    if (!reservation) return;
+
+    const phone = (reservation.customerPhone || reservation.phone || '').replace(/-/g, '');
+    if (!phone) {
+        showToast('고객 연락처가 등록되어 있지 않습니다');
+        return;
     }
+
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    const scheduleLines = (reservation.schedules || reservation.dates || []).map((s, i) => {
+        const date = new Date(s.date + 'T00:00:00');
+        return `${i + 1}회 ${s.date}(${days[date.getDay()]}) ${s.time}`;
+    }).join('\n');
+
+    const name = reservation.customerName || reservation.name || '';
+    const message = `${name}님, 한판면접 컨설팅 예약이 확정되었습니다.\n` +
+        `* 일정 :\n${scheduleLines}\n` +
+        `예약 변경 및 취소는 채널톡으로 연락주세요 :-)\n` +
+        `이메일로 사전제출 자료가 발송되었습니다.\n` +
+        `컨설팅 2일전까지 제출해주세요.\n` +
+        `확인 후 회신부탁드립니다.\n` +
+        `감사합니다.`;
+
+    // iOS/macOS는 '&body=', 안드로이드는 '?body=' 형식
+    const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    window.location.href = `sms:${phone}${isApple ? '&' : '?'}body=${encodeURIComponent(message)}`;
 }
 
 async function sendConfirmationEmail(reservationId) {
@@ -1226,6 +1232,7 @@ async function sendConfirmationEmail(reservationId) {
 
 window.confirmReservation = confirmReservation;
 window.sendConfirmationEmail = sendConfirmationEmail;
+window.openCustomerSMS = openCustomerSMS;
 
 // ===== 구글 캘린더 등록 (Gemini 프롬프트 생성) =====
 function registerToGoogleCalendar(reservationId) {

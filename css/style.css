@@ -1099,6 +1099,7 @@ body {
 
 .reservation-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 }
 
@@ -1157,6 +1158,22 @@ body {
 
 .calendar-btn:hover {
     background: #7C3AED;
+}
+
+.sms-btn {
+    padding: 8px 20px;
+    background: #F59E0B;
+    border: none;
+    border-radius: var(--radius);
+    color: white;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.sms-btn:hover {
+    background: #D97706;
 }
 
 /* ===== Link Settings ===== */
