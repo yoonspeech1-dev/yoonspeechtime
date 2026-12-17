@@ -1076,7 +1076,8 @@ function renderReservations(filter = 'all', searchTerm = '') {
                         <button class="confirm-btn" onclick="event.stopPropagation(); confirmReservation('${reservation.id}')">예약 확정</button>
                     ` : ''}
                     <button class="calendar-btn" onclick="event.stopPropagation(); registerToGoogleCalendar('${reservation.id}')">일정등록</button>
-                    <button class="sms-btn" onclick="event.stopPropagation(); openCustomerSMS('${reservation.id}')">문자발송</button>
+                    <button class="sms-btn" onclick="event.stopPropagation(); openCustomerSMS('${reservation.id}')">고객문자</button>
+                    <button class="sms-btn" onclick="event.stopPropagation(); openStaffSMS('${reservation.id}')">올리문자</button>
                     <button class="email-btn${reservation.emailSent ? ' email-sent' : ''}" data-reservation-id="${reservation.id}" onclick="event.stopPropagation(); sendConfirmationEmail('${reservation.id}')" ${reservation.emailSent ? 'disabled' : ''}>${reservation.emailSent ? '발송 완료' : '메일발송'}</button>
                 </div>
             </div>
@@ -1127,7 +1128,7 @@ async function confirmReservation(reservationId) {
     }
 }
 
-// 고객 확정 안내 문자 - 기기의 문자 앱을 번호/내용이 채워진 상태로 연다
+// 고객 확정 안내 문자
 function openCustomerSMS(reservationId) {
     const reservation = state.reservations.find(r => r.id === reservationId);
     if (!reservation) return;
@@ -1153,6 +1154,36 @@ function openCustomerSMS(reservationId) {
         `확인 후 회신부탁드립니다.\n` +
         `감사합니다.`;
 
+    openSMSApp(phone, message);
+}
+
+// 직원(올리) 예약 정보 문자
+const STAFF_PHONE = '01047484689';
+
+function openStaffSMS(reservationId) {
+    const reservation = state.reservations.find(r => r.id === reservationId);
+    if (!reservation) return;
+
+    const receiptInfo = reservation.receipt
+        ? `발급 (${reservation.receiptNumber || '-'})`
+        : '미발급';
+
+    const message = `[예약확정]\n` +
+        `■ 이름: ${reservation.customerName || reservation.name || '-'}\n` +
+        `■ 연락처: ${reservation.customerPhone || reservation.phone || '-'}\n` +
+        `■ 기업: ${reservation.customerCompany || '-'}\n` +
+        `■ 직무: ${reservation.customerPosition || '-'}\n` +
+        `■ 과정: ${reservation.courseName || reservation.course || '-'}\n` +
+        `■ 금액: ${reservation.price ? Number(reservation.price).toLocaleString('ko-KR') + '원' : '-'}\n` +
+        `■ 현금영수증: ${receiptInfo}\n` +
+        `■ 경로: ${(reservation.referrals || []).join(', ') || '-'}\n` +
+        `■ 진행방식: ${reservation.consultMethod || '-'}`;
+
+    openSMSApp(STAFF_PHONE, message);
+}
+
+// 기기의 문자 앱을 번호/내용이 채워진 상태로 연다
+function openSMSApp(phone, message) {
     // iOS/macOS는 '&body=', 안드로이드는 '?body=' 형식
     const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
     window.location.href = `sms:${phone}${isApple ? '&' : '?'}body=${encodeURIComponent(message)}`;
@@ -1233,6 +1264,7 @@ async function sendConfirmationEmail(reservationId) {
 window.confirmReservation = confirmReservation;
 window.sendConfirmationEmail = sendConfirmationEmail;
 window.openCustomerSMS = openCustomerSMS;
+window.openStaffSMS = openStaffSMS;
 
 // ===== 구글 캘린더 등록 (Gemini 프롬프트 생성) =====
 function registerToGoogleCalendar(reservationId) {
