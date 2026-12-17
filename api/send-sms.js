@@ -1,4 +1,10 @@
 const { SolapiMessageService } = require('solapi');
+const { ProxyAgent, setGlobalDispatcher } = require('undici');
+
+// 솔라피 문자 발송은 고정 IP가 필요하므로 Fixie 프록시를 거쳐 요청
+if (process.env.FIXIE_URL) {
+  setGlobalDispatcher(new ProxyAgent(process.env.FIXIE_URL));
+}
 
 const ADMIN_PHONE = '01097464689';
 const STAFF_PHONE = '01047484689'; // 올리

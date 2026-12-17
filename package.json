@@ -3,6 +3,7 @@
   "dependencies": {
     "@upstash/redis": "^1.36.1",
     "resend": "^4",
-    "solapi": "^5"
+    "solapi": "^5",
+    "undici": "^7.30.5"
   }
 }
