@@ -1275,30 +1275,74 @@ function registerToGoogleCalendar(reservationId) {
     const courseName = reservation.courseName || reservation.course || '-';
     const schedules = reservation.schedules || reservation.dates || [];
 
-    // 프롬프트 생성
-    let prompt = '';
-    schedules.forEach((s, i) => {
-        const date = new Date(s.date + 'T00:00:00');
-        const year = date.getFullYear();
-        const month = date.getMonth() + 1;
-        const day = date.getDate();
-        const dateStr = `${year}년 ${month}월 ${day}일 ${s.time}`;
+    if (schedules.length === 0) {
+        showToast('등록할 일정이 없습니다');
+        return;
+    }
 
-        prompt += `${name}/${position}/${company} ${courseName}-${i + 1}\n`;
-        prompt += `${dateStr}\n`;
-    });
-    prompt += '위 일정등록해줘';
+    const details = [
+        `연락처: ${reservation.customerPhone || reservation.phone || '-'}`,
+        `과정: ${courseName}`,
+        `진행방식: ${reservation.consultMethod || '-'}`,
+    ].join('\n');
 
-    // 클립보드에 복사
-    navigator.clipboard.writeText(prompt).then(() => {
-        showToast('프롬프트가 복사되었습니다. Gemini에서 붙여넣기 하세요.');
-        // Gemini 새 탭으로 열기
-        window.open('https://gemini.google.com/app', '_blank');
-    }).catch(err => {
-        console.error('클립보드 복사 실패:', err);
-        // 폴백: 수동 복사를 위해 프롬프트 표시
-        alert('클립보드 복사에 실패했습니다.\n아래 프롬프트를 수동으로 복사해주세요:\n\n' + prompt);
+    // 회차별 구글 캘린더 '새 일정' 링크 (컨설팅 90분)
+    const links = schedules.map((s, i) => {
+        const [h, m] = s.time.split(':').map(Number);
+        const start = new Date(`${s.date}T00:00:00`);
+        start.setHours(h, m);
+        const end = new Date(start.getTime() + CONSULT_MINUTES * 60 * 1000);
+
+        const params = new URLSearchParams({
+            action: 'TEMPLATE',
+            text: `${name}/${position}/${company} ${courseName}-${i + 1}`,
+            dates: `${formatCalendarDate(start)}/${formatCalendarDate(end)}`,
+            details,
+            ctz: 'Asia/Seoul',
+        });
+        return {
+            label: `${i + 1}회 ${formatDateShort(s.date)} ${s.time}`,
+            url: `https://calendar.google.com/calendar/render?${params}`,
+        };
     });
+
+    if (links.length === 1) {
+        window.open(links[0].url, '_blank');
+        return;
+    }
+
+    // 여러 회차: 회차별 등록 버튼을 보여주는 창
+    const overlay = document.createElement('div');
+    overlay.className = 'detail-modal-overlay active';
+    overlay.innerHTML = `
+        <div class="detail-modal">
+            <div class="detail-modal-header">
+                <h2>일정등록</h2>
+                <button class="detail-modal-close">&times;</button>
+            </div>
+            <div class="detail-modal-body">
+                <p class="calendar-links-help">회차별로 눌러서 구글 캘린더에 저장하세요.</p>
+                <div class="calendar-links">
+                    ${links.map(l => `<a class="calendar-btn" href="${l.url}" target="_blank" rel="noopener">${l.label} 등록</a>`).join('')}
+                </div>
+            </div>
+        </div>`;
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('.detail-modal-close').addEventListener('click', close);
+    overlay.querySelectorAll('.calendar-btn').forEach(a => {
+        a.addEventListener('click', () => a.classList.add('calendar-done'));
+    });
+    document.body.appendChild(overlay);
+}
+
+const CONSULT_MINUTES = 90;
+
+// 구글 캘린더 URL 날짜 형식 (YYYYMMDDTHHmmss)
+function formatCalendarDate(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
+        `T${pad(date.getHours())}${pad(date.getMinutes())}00`;
 }
 
 window.registerToGoogleCalendar = registerToGoogleCalendar;

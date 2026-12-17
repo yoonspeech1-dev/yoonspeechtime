@@ -1160,6 +1160,28 @@ body {
     background: #7C3AED;
 }
 
+.calendar-links-help {
+    font-size: 14px;
+    color: var(--gray-500);
+    margin: 12px 0;
+}
+
+.calendar-links {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.calendar-links .calendar-btn {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+}
+
+.calendar-links .calendar-btn.calendar-done {
+    background: #9ca3af;
+}
+
 .sms-btn {
     padding: 8px 20px;
     background: #F59E0B;
