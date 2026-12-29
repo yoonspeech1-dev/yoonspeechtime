@@ -1076,6 +1076,7 @@ function renderReservations(filter = 'all', searchTerm = '') {
                         <button class="confirm-btn" onclick="event.stopPropagation(); confirmReservation('${reservation.id}')">예약 확정</button>
                     ` : ''}
                     <button class="calendar-btn" onclick="event.stopPropagation(); registerToGoogleCalendar('${reservation.id}')">일정등록</button>
+                    <button class="calendar-btn" onclick="event.stopPropagation(); registerWithGemini('${reservation.id}')">AI일정등록</button>
                     <button class="sms-btn" onclick="event.stopPropagation(); openCustomerSMS('${reservation.id}')">고객문자</button>
                     <button class="sms-btn" onclick="event.stopPropagation(); openStaffSMS('${reservation.id}')">올리문자</button>
                     <button class="email-btn${reservation.emailSent ? ' email-sent' : ''}" data-reservation-id="${reservation.id}" onclick="event.stopPropagation(); sendConfirmationEmail('${reservation.id}')" ${reservation.emailSent ? 'disabled' : ''}>${reservation.emailSent ? '발송 완료' : '메일발송'}</button>
@@ -1373,6 +1374,59 @@ function formatCalendarDate(date) {
 }
 
 window.registerToGoogleCalendar = registerToGoogleCalendar;
+
+// ===== AI 일정등록 (Gemini 프롬프트 복사 후 Gemini 열기) =====
+function registerWithGemini(reservationId) {
+    const reservation = state.reservations.find(r => r.id === reservationId);
+    if (!reservation) return;
+
+    const name = reservation.customerName || reservation.name || '-';
+    const position = reservation.customerPosition || '-';
+    const company = reservation.customerCompany || '-';
+    const courseName = reservation.courseName || reservation.course || '-';
+    const schedules = reservation.schedules || reservation.dates || [];
+
+    if (schedules.length === 0) {
+        showToast('등록할 일정이 없습니다');
+        return;
+    }
+
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    const pad = (n) => String(n).padStart(2, '0');
+
+    const items = schedules.map((s, i) => {
+        const [h, m] = s.time.split(':').map(Number);
+        const start = new Date(`${s.date}T00:00:00`);
+        start.setHours(h, m);
+        const end = new Date(start.getTime() + CONSULT_MINUTES * 60 * 1000);
+
+        const dateStr = `${start.getFullYear()}년 ${start.getMonth() + 1}월 ${start.getDate()}일 (${days[start.getDay()]})`;
+        const timeStr = `${pad(start.getHours())}:${pad(start.getMinutes())} ~ ${pad(end.getHours())}:${pad(end.getMinutes())}`;
+        const typeLabel = getConsultTypeLabel(s.type);
+        const color = CALENDAR_COLORS[s.type];
+
+        let item = `${i + 1}. ${name}/${position}/${company} ${courseName}-${i + 1}\n` +
+            `   ${dateStr} ${timeStr}`;
+        if (typeLabel) {
+            item += `\n   진행방식: ${typeLabel} → 색상: ${color}`;
+        }
+        return item;
+    });
+
+    const prompt = `아래 일정을 구글 캘린더에 등록해줘. 각 일정은 ${CONSULT_MINUTES}분이야.\n` +
+        `일정 색상은 Zoom은 바질, 대면은 공작으로 설정해줘.\n\n` +
+        items.join('\n\n');
+
+    navigator.clipboard.writeText(prompt).then(() => {
+        showToast('프롬프트가 복사되었습니다. Gemini에서 붙여넣기 하세요.');
+        window.open('https://gemini.google.com/app', '_blank');
+    }).catch(err => {
+        console.error('클립보드 복사 실패:', err);
+        alert('클립보드 복사에 실패했습니다.\n아래 프롬프트를 수동으로 복사해주세요:\n\n' + prompt);
+    });
+}
+
+window.registerWithGemini = registerWithGemini;
 
 // ===== 예약 상세보기 =====
 function showReservationDetail(reservationId) {
