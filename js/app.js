@@ -1069,7 +1069,7 @@ function renderReservations(filter = 'all', searchTerm = '') {
                     <span>${price}</span>
                 </div>
                 <div class="reservation-schedules">
-                    ${schedules.map((s, i) => `<span class="schedule-chip">${i + 1}회 ${formatDateShort(s.date)} ${s.time}</span>`).join('')}
+                    ${schedules.map((s, i) => `<span class="schedule-chip">${i + 1}회 ${formatDateShort(s.date)} ${s.time}${renderConsultTypeBadge(s.type)}</span>`).join('')}
                 </div>
                 <div class="reservation-actions">
                     ${reservation.status === 'pending' ? `
@@ -1142,7 +1142,8 @@ function openCustomerSMS(reservationId) {
     const days = ['일', '월', '화', '수', '목', '금', '토'];
     const scheduleLines = (reservation.schedules || reservation.dates || []).map((s, i) => {
         const date = new Date(s.date + 'T00:00:00');
-        return `${i + 1}회 ${s.date}(${days[date.getDay()]}) ${s.time}`;
+        const typeLabel = getConsultTypeLabel(s.type);
+        return `${i + 1}회 ${s.date}(${days[date.getDay()]}) ${s.time}${typeLabel ? ` [${typeLabel}]` : ''}`;
     }).join('\n');
 
     const name = reservation.customerName || reservation.name || '';
@@ -1162,6 +1163,11 @@ function openStaffSMS(reservationId) {
     const reservation = state.reservations.find(r => r.id === reservationId);
     if (!reservation) return;
 
+    const scheduleLines = (reservation.schedules || reservation.dates || []).map((s, i) => {
+        const typeLabel = getConsultTypeLabel(s.type);
+        return `  ${i + 1}회 ${s.date} ${s.time}${typeLabel ? ` [${typeLabel}]` : ''}`;
+    }).join('\n');
+
     const receiptInfo = reservation.receipt
         ? `발급 (${reservation.receiptNumber || '-'})`
         : '미발급';
@@ -1172,6 +1178,7 @@ function openStaffSMS(reservationId) {
         `■ 기업: ${reservation.customerCompany || '-'}\n` +
         `■ 직무: ${reservation.customerPosition || '-'}\n` +
         `■ 과정: ${reservation.courseName || reservation.course || '-'}\n` +
+        `■ 일정:\n${scheduleLines}\n` +
         `■ 금액: ${reservation.price ? Number(reservation.price).toLocaleString('ko-KR') + '원' : '-'}\n` +
         `■ 현금영수증: ${receiptInfo}\n` +
         `■ 경로: ${(reservation.referrals || []).join(', ') || '-'}\n` +
@@ -1280,11 +1287,6 @@ function registerToGoogleCalendar(reservationId) {
         return;
     }
 
-    const details = [
-        `연락처: ${reservation.customerPhone || reservation.phone || '-'}`,
-        `과정: ${courseName}`,
-        `진행방식: ${reservation.consultMethod || '-'}`,
-    ].join('\n');
 
     // 회차별 구글 캘린더 '새 일정' 링크 (컨설팅 90분)
     const links = schedules.map((s, i) => {
@@ -1292,6 +1294,15 @@ function registerToGoogleCalendar(reservationId) {
         const start = new Date(`${s.date}T00:00:00`);
         start.setHours(h, m);
         const end = new Date(start.getTime() + CONSULT_MINUTES * 60 * 1000);
+
+        const typeLabel = getConsultTypeLabel(s.type);
+        const color = CALENDAR_COLORS[s.type];
+        const details = [
+            `연락처: ${reservation.customerPhone || reservation.phone || '-'}`,
+            `과정: ${courseName}`,
+            `진행방식: ${typeLabel || reservation.consultMethod || '-'}`,
+            color ? `색상: ${color}` : '',
+        ].filter(Boolean).join('\n');
 
         const params = new URLSearchParams({
             action: 'TEMPLATE',
@@ -1301,17 +1312,14 @@ function registerToGoogleCalendar(reservationId) {
             ctz: 'Asia/Seoul',
         });
         return {
-            label: `${i + 1}회 ${formatDateShort(s.date)} ${s.time}`,
+            label: `${i + 1}회 ${formatDateShort(s.date)} ${s.time}${typeLabel ? ` ${typeLabel}` : ''}`,
+            color,
+            type: s.type,
             url: `https://calendar.google.com/calendar/render?${params}`,
         };
     });
 
-    if (links.length === 1) {
-        window.open(links[0].url, '_blank');
-        return;
-    }
-
-    // 여러 회차: 회차별 등록 버튼을 보여주는 창
+    // 회차별 등록 버튼 + 색상 안내 창 (구글 캘린더 링크로는 색상을 지정할 수 없어 저장 시 직접 선택)
     const overlay = document.createElement('div');
     overlay.className = 'detail-modal-overlay active';
     overlay.innerHTML = `
@@ -1321,9 +1329,12 @@ function registerToGoogleCalendar(reservationId) {
                 <button class="detail-modal-close">&times;</button>
             </div>
             <div class="detail-modal-body">
-                <p class="calendar-links-help">회차별로 눌러서 구글 캘린더에 저장하세요.</p>
+                <p class="calendar-links-help">회차별로 눌러서 구글 캘린더에 저장하세요.<br>저장 전 일정 색상을 <b>Zoom은 바질</b>, <b>대면은 공작</b>으로 선택해주세요.</p>
                 <div class="calendar-links">
-                    ${links.map(l => `<a class="calendar-btn" href="${l.url}" target="_blank" rel="noopener">${l.label} 등록</a>`).join('')}
+                    ${links.map(l => `
+                        <a class="calendar-btn" href="${l.url}" target="_blank" rel="noopener">${l.label} 등록</a>
+                        ${l.color ? `<span class="calendar-color-hint ${l.type}">색상: ${l.color}</span>` : ''}
+                    `).join('')}
                 </div>
             </div>
         </div>`;
@@ -1337,6 +1348,22 @@ function registerToGoogleCalendar(reservationId) {
 }
 
 const CONSULT_MINUTES = 90;
+
+// 구글 캘린더 일정 색상 (Zoom: 바질, 대면: 공작)
+const CALENDAR_COLORS = { zoom: '바질', offline: '공작' };
+
+// 회차별 진행방식 (예약 시 고객이 선택한 Zoom/대면)
+function getConsultTypeLabel(type) {
+    if (type === 'zoom') return 'Zoom';
+    if (type === 'offline') return '대면';
+    return '';
+}
+
+function renderConsultTypeBadge(type) {
+    const label = getConsultTypeLabel(type);
+    if (!label) return '';
+    return ` <span class="consult-type-badge ${type}">${type === 'zoom' ? '🎥' : '🏢'} ${label}</span>`;
+}
 
 // 구글 캘린더 URL 날짜 형식 (YYYYMMDDTHHmmss)
 function formatCalendarDate(date) {
@@ -1376,7 +1403,7 @@ function showReservationDetail(reservationId) {
     const schedulesEl = document.getElementById('detailSchedules');
     if (schedules.length > 0) {
         schedulesEl.innerHTML = '<div class="detail-schedule-list">' +
-            schedules.map((s, i) => `<span class="detail-schedule-item">${i + 1}회 ${formatDateKorean(s.date)} ${s.time}</span>`).join('') +
+            schedules.map((s, i) => `<span class="detail-schedule-item">${i + 1}회 ${formatDateKorean(s.date)} ${s.time}${renderConsultTypeBadge(s.type)}</span>`).join('') +
             '</div>';
     } else {
         schedulesEl.textContent = '-';
@@ -1584,7 +1611,9 @@ async function saveEditedSchedules() {
             showToast('날짜와 시간을 모두 선택해주세요');
             return;
         }
-        newSchedules.push({ date, time });
+        // 회차별 진행방식(type) 등 기존 정보 유지
+        const original = (reservation.schedules || reservation.dates || [])[Number(row.dataset.index)] || {};
+        newSchedules.push({ ...original, date, time });
     }
 
     // schedules 업데이트 (예약 표시는 예약 데이터에서 자동으로 반영됨)

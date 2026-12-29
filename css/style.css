@@ -1182,6 +1182,30 @@ body {
     background: #9ca3af;
 }
 
+.calendar-color-hint {
+    font-size: 12px;
+    font-weight: 600;
+    margin: -4px 0 4px;
+    text-align: center;
+}
+
+.calendar-color-hint.zoom { color: #0B8043; }
+.calendar-color-hint.offline { color: #039BE5; }
+
+/* 회차별 진행방식 배지 (Zoom: 바질, 대면: 공작) */
+.consult-type-badge {
+    display: inline-block;
+    margin-left: 2px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: white;
+}
+
+.consult-type-badge.zoom { background: #0B8043; }
+.consult-type-badge.offline { background: #039BE5; }
+
 .sms-btn {
     padding: 8px 20px;
     background: #F59E0B;
