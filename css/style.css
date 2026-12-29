@@ -1222,6 +1222,11 @@ body {
     background: #D97706;
 }
 
+.sms-btn:disabled {
+    background: #9ca3af;
+    cursor: default;
+}
+
 /* ===== Link Settings ===== */
 .link-card .description {
     font-size: 14px;

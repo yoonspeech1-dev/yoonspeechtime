@@ -4,6 +4,9 @@
 const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxyTgRVH5XxbLuVjxT22H0O0G9R9zYrvRpeSqfuMn5bgwpnz5oNAijqR9O2wPJteeOG6w/exec';
 
 // 과정 정보 (금액은 과정 선택 화면에 표시하지 않음)
+// 온라인 강좌가 포함된 과정
+const ONLINE_COURSE_INCLUDED = ['perfect', 'finish'];
+
 const COURSES = {
     allcare: { name: '올케어', sessions: 3, price: 950000 },
     perfect: { name: '퍼펙트', sessions: 5, price: 1400000 },
@@ -688,6 +691,14 @@ function renderStep3() {
             `).join('')}
         </div>
     `;
+
+    // 온라인 강좌 제공 안내 (퍼펙트/피니쉬 과정만)
+    const onlineCourseGroup = document.getElementById('onlineCourseGroup');
+    const hasOnlineCourse = ONLINE_COURSE_INCLUDED.includes(bookingState.selectedCourse);
+    onlineCourseGroup.style.display = hasOnlineCourse ? 'block' : 'none';
+    if (!hasOnlineCourse) {
+        onlineCourseGroup.querySelectorAll('input[name="onlineCourse"]').forEach(r => r.checked = false);
+    }
 }
 
 function initStep3() {
@@ -774,7 +785,8 @@ async function sendToGoogleSheet(reservation) {
                 consultMethod: reservation.consultMethod,
                 referrals: reservation.referrals.join(', '),
                 receiptNumber: reservation.receiptNumber || '미신청',
-                privacyAgree: reservation.privacyAgree
+                privacyAgree: reservation.privacyAgree,
+                onlineCourse: reservation.onlineCourse || '-'
             })
         });
         console.log('구글 스프레드시트 전송 완료');
@@ -840,6 +852,10 @@ async function handleSubmit(e) {
     // 개인정보 동의
     const privacyAgree = form.privacyAgree ? form.privacyAgree.value : '';
 
+    // 온라인 강좌 제공 여부 (퍼펙트/피니쉬 과정만)
+    const hasOnlineCourse = ONLINE_COURSE_INCLUDED.includes(bookingState.selectedCourse);
+    const onlineCourse = hasOnlineCourse && form.onlineCourse ? form.onlineCourse.value : '';
+
     // 버튼 복원 함수
     function resetSubmitButton() {
         isSubmitting = false;
@@ -897,6 +913,12 @@ async function handleSubmit(e) {
         return;
     }
 
+    if (hasOnlineCourse && !onlineCourse) {
+        showToast('온라인 강좌 제공 여부를 선택해주세요');
+        resetSubmitButton();
+        return;
+    }
+
     // 예약 데이터 생성
     const sorted = [...bookingState.selectedSchedules].sort((a, b) => {
         if (a.date !== b.date) return a.date.localeCompare(b.date);
@@ -925,6 +947,7 @@ async function handleSubmit(e) {
         receiptNumber: receiptType === 'yes' ? receiptNumber : '',
         refundAgree: refundAgree,
         privacyAgree: privacyAgree,
+        onlineCourse: onlineCourse,
         status: 'pending',
         createdAt: new Date().toISOString()
     };

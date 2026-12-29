@@ -1079,6 +1079,7 @@ function renderReservations(filter = 'all', searchTerm = '') {
                     <button class="calendar-btn" onclick="event.stopPropagation(); registerWithGemini('${reservation.id}')">AI일정등록</button>
                     <button class="sms-btn" onclick="event.stopPropagation(); openCustomerSMS('${reservation.id}')">고객문자</button>
                     <button class="sms-btn" onclick="event.stopPropagation(); openStaffSMS('${reservation.id}')">올리문자</button>
+                    ${renderOnlineCourseButton(reservation)}
                     <button class="email-btn${reservation.emailSent ? ' email-sent' : ''}" data-reservation-id="${reservation.id}" onclick="event.stopPropagation(); sendConfirmationEmail('${reservation.id}')" ${reservation.emailSent ? 'disabled' : ''}>${reservation.emailSent ? '발송 완료' : '메일발송'}</button>
                 </div>
             </div>
@@ -1156,6 +1157,47 @@ function openCustomerSMS(reservationId) {
 
     openSMSApp(phone, message);
 }
+
+// 온라인 강좌 쿠폰 안내 문자 (퍼펙트/피니쉬 과정)
+const ONLINE_COURSE_INCLUDED = ['perfect', 'finish'];
+
+const ONLINE_COURSE_MESSAGE = `<한판면접 의뢰인 쿠폰코드>
+
+https://hanpan.liveklass.com/cu/v4tXwF3D
+
+링크 클릭 후, 로그인 하시고 수강신청 해주시면 됩니다 :-)
+
+📌 쿠폰코드 HPJOB25
+
+0원 결제가 정상입니다!
+0원 결제가 되지 않을 시 문의주세요~!
+
+💁🏻‍♀️  안내사항
+
+컨설팅 전까지 강좌를 수강하시고 한판을 완성해오시면, 첫 수업에 도움이 됩니다. 강좌는 가급적 완강을 하는 것이 좋지만, 1:1 컨설팅의 경우 윤쌤과 함께 준비하기 때문에 모든 커리큘럼을 수강하지 않아도 됩니다. 한판을 작성하는데 도움이 되는 부분(작성하기 어려운 부분)위주로 수강하시면 됩니다 :-) 한판에 어려운 부분은 비워두세요. 함께 채우겠습니다. 컨설팅 시작 전까지 사전 제출 자료와 함께 yoon_speech@naver.com 으로 보내주세요.`;
+
+function renderOnlineCourseButton(reservation) {
+    if (!ONLINE_COURSE_INCLUDED.includes(reservation.course)) return '';
+    if (reservation.onlineCourse === '받음') {
+        return `<button class="sms-btn" onclick="event.stopPropagation(); openOnlineCourseSMS('${reservation.id}')">온라인강좌 문자</button>`;
+    }
+    return `<button class="sms-btn" disabled onclick="event.stopPropagation()">온라인강좌 미신청</button>`;
+}
+
+function openOnlineCourseSMS(reservationId) {
+    const reservation = state.reservations.find(r => r.id === reservationId);
+    if (!reservation || reservation.onlineCourse !== '받음') return;
+
+    const phone = (reservation.customerPhone || reservation.phone || '').replace(/-/g, '');
+    if (!phone) {
+        showToast('고객 연락처가 등록되어 있지 않습니다');
+        return;
+    }
+
+    openSMSApp(phone, ONLINE_COURSE_MESSAGE);
+}
+
+window.openOnlineCourseSMS = openOnlineCourseSMS;
 
 // 직원(올리) 예약 정보 문자
 const STAFF_PHONE = '01047484689';
@@ -1479,6 +1521,11 @@ function showReservationDetail(reservationId) {
 
     // 기타 정보
     document.getElementById('detailConsultMethod').textContent = reservation.consultMethod || '-';
+
+    const hasOnlineCourse = ONLINE_COURSE_INCLUDED.includes(reservation.course);
+    document.getElementById('detailOnlineCourseRow').style.display = hasOnlineCourse ? '' : 'none';
+    document.getElementById('detailOnlineCourse').textContent =
+        reservation.onlineCourse === '받음' ? '사전 제공 신청' : '미신청';
 
     const referrals = reservation.referrals || [];
     const referralsEl = document.getElementById('detailReferrals');
